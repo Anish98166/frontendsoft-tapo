@@ -8,6 +8,12 @@ import {
   IconButton,
   Typography,
   Menu,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  Alert,
+  Grid2,
+  DialogActions,
 } from "@mui/material";
 import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import { LocalizationProvider, DatePicker } from "@mui/x-date-pickers";
@@ -15,69 +21,9 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import TableComponent from "./Table"; // Import the Table component
 import axios from "axios";
 import Search from "./Search";
-
-const referenceOptions = {
-  Travel: [
-    { value: "asianlumbini", label: "Asian Lumbini" },
-    { value: "globalrising", label: "Global Rising" },
-    { value: "travellerskingdom", label: "Travellers Kingdom" },
-    { value: "traveltrust", label: "Travel Trust" },
-    { value: "aadhiyogi", label: "Aadhiyogi Express" },
-    { value: "society", label: "Society" },
-    { value: "proficient", label: "Proficient" },
-    { value: "deligent", label: "Deligent" },
-    { value: "aim", label: "Aim" },
-    { value: "whitetiger", label: "White Tiger" },
-  ],
-  Consultancy: [
-    { value: "threestar", label: "Three Star" },
-    { value: "skyline", label: "Skyline" },
-    { value: "kyoudai", label: "Kyoudai (DB dai)" },
-
-    { value: "pioneernepal", label: "Pioneer (Shaya-Nepal)" },
-    { value: "pioneerjapan", label: "Pioneer (Japan)" },
-    { value: "quantum", label: "Quantum" },
-    { value: "krypton", label: "Krypton" },
-    { value: "susuki", label: "Susuki" },
-    { value: "reunion", label: "Reunion" },
-    { value: "geneliberty", label: "Gene Liberty" },
-    { value: "kotodoma", label: "Kotodoma" },
-    { value: "dumre", label: "Dumre" },
-    { value: "banepa", label: "Banepa (Prakash stha)" },
-  ],
-  Corporate: [
-    { value: "securitypal", label: "Security Pal" },
-    { value: "centerfaragro", label: "Center Far Agro Ecology (CAED)" },
-    { value: "bisauni", label: "Bisauni" },
-    { value: "dipakkharek", label: "Deepak Kharel" },
-    { value: "binayadhakal", label: "Binaya Dhakal" },
-    { value: "sagundeshmaru", label: "Sagun Deshmaru" },
-    { value: "sureshupadhyaya", label: "Suresh Upadhyaya" },
-    { value: "manulahkg", label: "Manula (HKG dd)" },
-    { value: "dineshdhakal", label: "Dinesh Dhakal" },
-    { value: "dineshhamal", label: "Dinesh Hamal" },
-    { value: "yubarajtimalsina", label: "Yubaraj Timalsina" },
-    { value: "kamalsapkota", label: "Kamal Sapkota" },
-    { value: "narayanghimire", label: "Narayan Ghimire" },
-    { value: "meenachhetri", label: "Meena Chettri" },
-    { value: "mohanghimire", label: "Mohan Ghimire" },
-    { value: "naasa", label: "NAASA" },
-    { value: "bigplus", label: "Big Plus" },
-    { value: "sagardistrillery", label: "Sagar Distrillery" },
-    { value: "mahalaxmivehicle", label: "Maha Laxmi Vehicle" },
-  ],
-  OfficeStaff: [
-    { value: "bibekkhadka", label: "Bibek Khadka" },
-    { value: "nimeshsitaula", label: "Nimesh Sitaula" },
-    { value: "kripeshghimire", label: "Kripesh Ghimire" },
-  ],
-  Individual: [{ value: "individual", label: "Individual" }],
-};
+import ReferenceForm from "./ReferenceForm";
 
 const Form = () => {
-  // State for calculator input and result
-  // const [calculatorInput, setCalculatorInput] = useState("");
-  const [calculationResult, setCalculationResult] = useState(null);
   const [data, setData] = useState([]); // Full data from the database
   const [filteredData, setFilteredData] = useState([]); // Dynamically filtered data
   const [totalPriceSum, setTotalPriceSum] = useState(0);
@@ -93,6 +39,10 @@ const Form = () => {
   const [departureDate, setDepartureDate] = useState(null);
   const [anchorEl, setAnchorEl] = useState(null);
   const [category, setCategory] = useState(""); // For managing which category is selected
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState(Array(9).fill(""));
+  const [popupError, setPopupError] = useState("");
+  const [referenceOptions, setReferenceOptions] = useState({});
   const [formValues, setFormValues] = useState({
     age: "",
     flight: "",
@@ -116,14 +66,37 @@ const Form = () => {
     profit: "",
     gds: "",
     gdsPnr: "",
+    bookedBy: "",
   });
+
+  const validateTicketNumbers = (value) => {
+    const numbers = value.split(",");
+    return (
+      numbers.length > 0 &&
+      numbers.length <= 9 &&
+      numbers.every((num) => /^[A-Z0-9]+$/i.test(num)) // Case-insensitive alphanumeric check
+    );
+  };
+
+  // Update your popup opening logic wherever it's triggered:
+  const handleTicketNumberClick = () => {
+    // Split existing ticket numbers into the 9-input grid
+    const initialNumbers = formValues.ticketNumber
+      ? formValues.ticketNumber.split(",").concat(Array(9).fill("")).slice(0, 9)
+      : Array(9).fill("");
+
+    setTicketNumber(initialNumbers);
+    setIsPopupOpen(true);
+  };
 
   const handleDropdownClick = (event) => {
     setAnchorEl(event.currentTarget);
+    fetchReference();
   };
 
   const handleClose = () => {
     setAnchorEl(null);
+    setCategory("");
   };
 
   const handleCategorySelect = (selectedCategory) => {
@@ -147,7 +120,9 @@ const Form = () => {
       .filter((num) => num !== ""); // Remove empty or invalid entries
 
     const sellingPrice = parseFloat(formValues.sellingPrice) || 0;
+    // const purchasePrice = parseFloat(formValues.purchasePrice);
     const totalPrice = tickets.length * sellingPrice;
+    // const totalPurchasePrice = tickets.length * purchasePrice;
 
     setFormValues((prevValues) => ({
       ...prevValues,
@@ -158,7 +133,11 @@ const Form = () => {
   // Recalculate total whenever ticketNumber or unitPrice changes
   useEffect(() => {
     calculateTotalPrice();
-  }, [formValues.ticketNumber, formValues.sellingPrice]);
+  }, [
+    formValues.ticketNumber,
+    formValues.sellingPrice,
+    formValues.totalPurchasePrice,
+  ]);
 
   const toggleExpand = () => setExpanded(!expanded);
 
@@ -224,7 +203,10 @@ const Form = () => {
   // Recalculate profit whenever sellingPrice or purchasePrice changes
   useEffect(() => {
     const sellingPrice = parseFloat(formValues.sellingPrice) || 0;
-    const purchasePrice = parseFloat(formValues.purchasePrice) || 0;
+    // const purchasePrice = parseFloat(formValues.purchasePrice) || 0;
+    const baseFare = parseFloat(formValues.baseFare) || 0;
+    const tax = parseFloat(formValues.tax) || 0;
+    const discount = parseFloat(formValues.discount) || 0;
 
     const tickets = formValues.ticketNumber
       .split(",")
@@ -234,7 +216,8 @@ const Form = () => {
     const ticketCount = tickets.length;
 
     // Calculate profit for multiple tickets
-    const profit = (sellingPrice - purchasePrice) * ticketCount;
+    // const profit = (sellingPrice - purchasePrice) * ticketCount;
+    const profit = (sellingPrice - baseFare - tax + discount) * ticketCount;
 
     setFormValues((prevValues) => ({
       ...prevValues,
@@ -252,13 +235,28 @@ const Form = () => {
     const tax = parseFloat(formValues.tax) || 0;
     const discount = parseFloat(formValues.discount) || 0;
 
-    const purchasePrice = baseFare + tax - discount;
+    // const purchasePrice = baseFare + tax - discount;
+
+    const tickets = formValues.ticketNumber
+      .split(",")
+      .map((num) => num.trim())
+      .filter((num) => num !== "");
+
+    const ticketCount = tickets.length;
+    const purchasePrice = (baseFare + tax - discount) * ticketCount;
 
     setFormValues((prevValues) => ({
       ...prevValues,
       purchasePrice: purchasePrice.toFixed(2), // Ensure 2 decimal places
     }));
-  }, [formValues.baseFare, formValues.tax, formValues.discount]);
+  }, [
+    formValues.baseFare,
+    formValues.tax,
+    formValues.discount,
+    formValues.tickets,
+    formValues.purchasePrice,
+    formValues.ticketNumber,
+  ]);
 
   // Handle filtering based on startDate, endDate, and other search criteria
 
@@ -353,6 +351,11 @@ const Form = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!validateTicketNumbers(formValues.ticketNumber)) {
+      // Show error to user
+      return;
+    }
+
     const data = {
       age: formValues.age,
       flight: formValues.flight,
@@ -380,6 +383,7 @@ const Form = () => {
       profit: formValues.profit,
       gds: formValues.gds,
       gdsPnr: formValues.gdsPnr,
+      bookedBy: formValues.bookedBy,
     };
 
     try {
@@ -423,6 +427,7 @@ const Form = () => {
         profit: "",
         gds: "",
         gdsPnr: "",
+        bookedBy: "",
       });
       setFilteredData((prevData) => [...prevData, formValues]); // Add new data
       setErrorMessage(""); // Clear any previous error message on success
@@ -433,6 +438,28 @@ const Form = () => {
       );
     }
   };
+
+  const fetchReference = async () => {
+    try {
+      const response = await axios({
+        url: "https://api.tapobhumitechno.com/ref/get-ref",
+        method: "GET",
+      });
+
+      setReferenceOptions(response.data.result);
+    } catch (error) {
+      console.log(error.message);
+    }
+  };
+  useEffect(() => {
+    fetchReference();
+  }, []);
+
+  const selectedReferenceLabel = formValues.referenceBy
+    ? Object.values(referenceOptions)
+        .flat()
+        .find((option) => option.value === formValues.referenceBy)?.label || ""
+    : "";
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -533,11 +560,78 @@ const Form = () => {
               name="ticketNumber"
               required
               value={formValues.ticketNumber}
+              onClick={handleTicketNumberClick}
               onChange={handleChange}
               sx={{
                 backgroundColor: "white",
               }}
+              slotProps={{
+                readOnly: true,
+              }}
             />
+
+            <Dialog open={isPopupOpen} onClose={() => setIsPopupOpen(false)}>
+              <DialogTitle>Enter Ticket Numbers</DialogTitle>
+              <DialogContent>
+                {popupError && (
+                  <Alert severity="error" sx={{ mb: 2 }}>
+                    {popupError}
+                  </Alert>
+                )}
+
+                <Grid2 container spacing={2} sx={{ mt: 1 }}>
+                  {ticketNumber.map((num, index) => (
+                    <Grid2 item xs={12} key={index}>
+                      <TextField
+                        label={`Ticket ${index + 1}`}
+                        value={num}
+                        onChange={(e) => {
+                          const newNumbers = [...ticketNumber];
+                          newNumbers[index] = e.target.value.toUpperCase();
+                          setTicketNumber(newNumbers);
+                        }}
+                        fullWidth
+                        helperText="Alphanumeric only"
+                      />
+                    </Grid2>
+                  ))}
+                </Grid2>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setIsPopupOpen(false)}>Cancel</Button>
+                <Button
+                  onClick={() => {
+                    const enteredTickets = ticketNumber
+                      .map((num) => num.trim().toUpperCase())
+                      .filter((num) => num !== "");
+
+                    if (enteredTickets.length === 0) {
+                      setPopupError("At least one ticket number is required");
+                      return;
+                    }
+
+                    if (
+                      enteredTickets.some((num) => !/^[A-Z0-9]+$/.test(num))
+                    ) {
+                      setPopupError("Invalid characters in ticket numbers");
+                      return;
+                    }
+
+                    handleChange({
+                      target: {
+                        name: "ticketNumber",
+                        value: enteredTickets.join(","),
+                      },
+                    });
+                    setIsPopupOpen(false);
+                    setPopupError("");
+                  }}
+                >
+                  Save
+                </Button>
+              </DialogActions>
+            </Dialog>
+
             <TextField
               label="Airlines"
               name="airlines"
@@ -632,62 +726,30 @@ const Form = () => {
             <TextField
               label="Reference By"
               name="referenceBy"
-              value={
-                formValues.referenceBy
-                  ? referenceOptions.Travel.concat(
-                      referenceOptions.Consultancy,
-                      referenceOptions.Corporate,
-                      referenceOptions.OfficeStaff,
-                      referenceOptions.Individual
-                    ).find((option) => option.value === formValues.referenceBy)
-                      ?.label
-                  : ""
-              }
+              value={selectedReferenceLabel}
               onClick={handleDropdownClick}
               fullWidth
               required
               sx={{ backgroundColor: "white" }}
-              InputProps={{ readOnly: true }}
             />
 
-            {/* Nested Menu */}
             <Menu
               anchorEl={anchorEl}
               open={Boolean(anchorEl)}
               onClose={handleClose}
             >
-              {/* First Dropdown - Categories */}
               {!category ? (
-                <>
-                  <MenuItem onClick={() => handleCategorySelect("Travel")}>
-                    Travel
+                Object.keys(referenceOptions).map((cat) => (
+                  <MenuItem key={cat} onClick={() => handleCategorySelect(cat)}>
+                    {cat}
                   </MenuItem>
-                  <MenuItem onClick={() => handleCategorySelect("Consultancy")}>
-                    Consultancy
-                  </MenuItem>
-                  <MenuItem onClick={() => handleCategorySelect("Corporate")}>
-                    Corporate
-                  </MenuItem>
-                  <MenuItem onClick={() => handleCategorySelect("Individual")}>
-                    Individual
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      handleCategorySelect("OfficeStaff");
-                    }}
-                  >
-                    Office Staff
-                  </MenuItem>
-                </>
+                ))
               ) : (
                 <>
-                  {/* Back Button to Categories */}
                   <MenuItem onClick={() => setCategory("")}>
                     🔙 Back to Categories
                   </MenuItem>
-
-                  {/* Second Dropdown - References */}
-                  {referenceOptions[category].map((option) => (
+                  {referenceOptions[category]?.map((option) => (
                     <MenuItem
                       key={option.value}
                       onClick={() => handleReferenceSelect(option.value)}
@@ -805,6 +867,16 @@ const Form = () => {
                 backgroundColor: "white",
               }}
             />
+            <TextField
+              label="Booked By"
+              name="bookedBy"
+              value={formValues.bookedBy}
+              onChange={handleChange}
+              required
+              sx={{
+                backgroundColor: "white",
+              }}
+            />
             <Box sx={{ gridColumn: "1 / -1" }}>
               <Button type="submit" variant="contained" color="primary">
                 Submit
@@ -814,6 +886,7 @@ const Form = () => {
         )}
       </Box>
       <Search onSearch={handleSearch} onClear={handleClear} />
+      <ReferenceForm />
 
       <TableComponent
         data={filteredData}
@@ -822,7 +895,6 @@ const Form = () => {
         segmentSum={segmentSum}
         profitSum={profitSum}
       />
-      {/* <Ledger data={data} /> */}
     </LocalizationProvider>
   );
 };

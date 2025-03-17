@@ -36,10 +36,6 @@ const TableComponent = ({
     navigate("/ledger");
   };
 
-  const handlePaymentClick = () => {
-    navigate("/payment");
-  };
-
   const cellStyle = {
     borderRight: "1px solid #ddd",
     fontWeight: "bold",
@@ -69,21 +65,6 @@ const TableComponent = ({
 
   return (
     <TableContainer component={Paper}>
-      {/* <Button>Ledger</Button>
-      <TablePagination
-        rowsPerPageOptions={[10, 25, 50]}
-        component="div"
-        count={data.length}
-        rowsPerPage={rowsPerPage}
-        page={page}
-        onPageChange={handleChangePage}
-        onRowsPerPageChange={handleChangeRowsPerPage}
-        sx={{
-          display: "flex",
-          justifyContent: "flex-end",
-          // padding: "10px",
-        }}
-      /> */}
       {/* Flex container for button and pagination */}
       <div
         style={{
@@ -105,16 +86,6 @@ const TableComponent = ({
           >
             Ledger
           </Button>
-          {/* <Button
-            sx={{
-              color: "white",
-              background: "#1f75d1",
-              "&:hover": { background: "#155a9c" },
-            }}
-            onClick={handlePaymentClick}
-          >
-            Payment
-          </Button> */}
         </div>
 
         {/* Pagination on the right */}
@@ -159,6 +130,7 @@ const TableComponent = ({
             <TableCell sx={cellStyle}>Profit</TableCell>
             <TableCell sx={cellStyle}>GDS</TableCell>
             <TableCell sx={cellStyle}>GDS PNR</TableCell>
+            <TableCell sx={cellStyle}>Booked By</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -262,7 +234,10 @@ const TableComponent = ({
               <TableCell sx={{ borderRight: "1px solid #ddd" }}>
                 {item.gds}
               </TableCell>
-              <TableCell>{item.gdsPnr}</TableCell>
+              <TableCell sx={{ borderRight: "1px solid #ddd" }}>
+                {item.gdsPnr}
+              </TableCell>
+              <TableCell>{item.bookedBy}</TableCell>
             </TableRow>
           ))}
         </TableBody>
